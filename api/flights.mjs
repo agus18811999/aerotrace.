@@ -1,6 +1,6 @@
 import {createProvider, parseBounds} from '../lib/provider.mjs';
 import {json, rejectMethod, errorResponse} from '../lib/http.mjs';
-export const config = {runtime:'edge',regions:['sin1']};
+export const config = {runtime:'edge',regions:['fra1']};
 const env = typeof process !== 'undefined' ? {
   OPENSKY_CLIENT_ID:process.env.OPENSKY_CLIENT_ID,
   OPENSKY_CLIENT_SECRET:process.env.OPENSKY_CLIENT_SECRET,

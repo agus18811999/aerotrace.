@@ -1,42 +1,23 @@
-# AeroTrace · Flight Deck & Peta Kepadatan
-Dashboard pelacakan pesawat dengan atlas dan globe putar dengan citra permukaan Bumi NASA Blue Marble, favorit lokal, fitur ikuti pesawat, replay sesi, serta panel detail dengan foto atau ilustrasi berlabel. Tanpa login di dashboard.
+# AeroTrace: backend Google Apps Script
+Browser tetap membuka domain AeroTrace di Vercel. OpenSky dan Aviationstack dipanggil dari Google, bukan langsung dari Vercel. Vercel mempertahankan endpoint situs dan meneruskan permintaan yang diizinkan melalui POST, tanpa pernah menaruh secret di HTML atau JavaScript browser. ADSB.lol regional tetap opsi terpisah dan tidak membutuhkan key baru.
 
-## Coba sekarang
-Buka `index.html` di browser. Mode Demo, atlas, globe, pencarian, dan ilustrasi pesawat bisa dipakai offline. HTML, CSS (termasuk utilitas Tailwind yang sudah dikompilasi), dan vanilla JavaScript berada dalam file yang sama. Tidak perlu Node.js, npm, framework, atau CDN untuk membuka file.
+## A. Siapkan Apps Script
+1. Buka [Google Apps Script](https://script.google.com/home). Buat proyek baru, ganti isi `Code.gs` dengan file dalam paket, lalu simpan.
+2. Di **Project Settings → Script properties**, tambahkan properti berikut. Isi hanya nilainya, tanpa tanda kutip.
+   - `OPENSKY_CLIENT_ID`: ID OpenSky yang masih aktif.
+   - `OPENSKY_CLIENT_SECRET`: secret OpenSky baru apabila yang lama pernah terlihat di screenshot.
+   - `AVIATIONSTACK_API_KEY`: key dari dashboard Aviationstack.
+   - `AEROTRACE_BRIDGE_SECRET`: rahasia baru berupa **64 karakter heksadesimal huruf kecil**. Dari Terminal macOS, buat dengan `openssl rand -hex 32`. Simpan privat; nilainya harus sama persis di Vercel. Jangan kirim melalui chat/GitHub.
+3. Klik **Deploy → New deployment → Web app**. Pilih **Execute as: Me** dan **Who has access: Anyone**. Jika akun organisasi tidak mengizinkan akses Anyone, jangan longgarkan kebijakan organisasi; hubungi admin atau gunakan akun pribadi yang memang boleh dipakai. Izinkan akses yang diminta Google dan salin URL web app berakhiran **`/exec`**, bukan `/dev`.
+4. Tidak perlu klik Run pada editor untuk memulai radar. Apps Script menjalankan `doPost` saat Vercel mengirim permintaan sah. Jika URL dibuka langsung di browser, kode `gas_post_required` memang diharapkan; halaman itu sendiri bukan tes data.
 
-## Ikuti dan putar ulang
-- Pilih pesawat dan tekan **Ikuti pesawat** agar globe menyesuaikan ke posisi baru. Geser peta atau tekan **Berhenti ikuti** untuk berhenti.
-- Tekan **Simpan favorit** untuk menyimpan pilihan di browser. Favorit demo dan live disimpan terpisah.
-- **Replay sesi** muncul setelah minimal dua titik berbeda untuk pesawat terpilih. Tekan Putar atau geser slider untuk melihat waktu, ketinggian dan kecepatan yang benar-benar tercatat di sesi. Tidak ada interpolasi atau riwayat sebelum sesi.
+## B. Sambungkan Vercel yang sudah ada
+1. Di **Vercel → AeroTrace → Environment Variables**, tambahkan untuk **Production**:
+   - `GAS_WEB_APP_URL` = URL `/exec` Apps Script.
+   - `AEROTRACE_BRIDGE_SECRET` = rahasia yang sama seperti Script Properties.
+   - Variabel timeout OpenSky lama tetap dihormati; jika masih `20000`, boleh dibiarkan untuk tes pertama.
+2. Ekstrak ZIP, lalu commit ke branch produksi repo AeroTrace. Yang diunggah ke repo adalah **isi folder `vercel`** dengan `index.html`, `api`, dan `lib` sejajar di root repo. Jangan unggah kredensial. Simpan commit lama agar mudah rollback. Sumber lama tidak lagi dipanggil langsung untuk Jadwal/OpenSky pada paket ini. Variabel provider lama di Vercel boleh tetap sementara untuk rollback, tetapi tidak digunakan oleh jalur baru.
+3. Tunggu **Ready** (redeploy Production bila perlu setelah mengganti variabel). Di browser, buka AeroTrace: **Live ADS-B → OpenSky · Global**, serta **Jadwal** untuk pencarian nomor penerbangan. Pilih **ADSB.lol · Regional** jika OpenSky belum merespons.
+4. Pemeriksaan: `/api/health` dengan `bridgeConfigured:true` hanya berarti URL dan format rahasia terbaca; tidak berarti Google/provider sudah berhasil. Bukti sebenarnya adalah respons data dari `/api/flights?source=opensky` dan `/api/status?flight=GA200`. Jangan kirim header, isi Script Properties, atau secret saat meminta bantuan.
 
-- Di Replay, pilih **Ketinggian** atau **Kecepatan** pada grafik. Klik atau ketuk grafik untuk menjeda playback dan melompat ke titik terekam terdekat; slider mendukung keyboard. Grafik memakai jam UTC dan tidak menambah panggilan API.
-
-## Bandingkan dua pesawat
-Pilih pesawat melalui peta atau daftar, lalu tekan **+ Bandingkan** di detail. Ulangi untuk pesawat kedua. Panel memperbarui metrik dari snapshot radar yang sama; jika pesawat tidak ada di snapshot terbaru, nilai terakhir ditandai dan disertai waktu UTC. Pilihan Demo dan Live tidak dicampur. Tidak ada panggilan API baru.
-
-## Flight Deck dan Peta Kepadatan
-- **Flight Deck:** pilih pesawat, tunggu dua titik, buka **Replay sesi → Flight Deck**. Putar atau geser slider untuk memperbarui instrumen. Panel memakai snapshot, bukan tampilan kokpit asli, dan tidak menaksir sikap pesawat.
-- **Kepadatan:** tekan **Kepadatan** di bilah peta. Warna membandingkan jumlah pesawat antararea dalam snapshot yang dimuat. Klik salah satu titik ramai untuk fokus ke peta. Atlas dan Globe didukung. Lapisan dijeda saat Replay lalu dipulihkan. Angkanya bukan total trafik sebenarnya; cakupan tergantung data radar yang diterima.
-- Kedua fitur dapat dicoba di mode Demo, tanpa API atau dependensi tambahan.
-
-## Mode Live di Vercel, tanpa Node.js lokal
-1. Ekstrak ZIP. Taruh isi folder ini di root repositori Git, dengan `index.html`, `api/` dan `lib/` sejajar. Jangan mengunggah `index.html` saja kalau ingin mode live.
-2. Impor repositori ke [Vercel](https://vercel.com/new). Pilih Framework Preset **Other** dan jangan isi build command atau install command. Gunakan folder yang berisi `index.html` sebagai Root Directory. Paket tidak memerlukan package.json; fungsi .mjs menggunakan Vercel Edge Runtime.
-3. Jika punya kredensial OpenSky, masukkan `OPENSKY_CLIENT_ID` dan `OPENSKY_CLIENT_SECRET` di **Project Settings → Environment Variables**, bukan di HTML atau Git. Keduanya boleh kosong untuk percobaan anonim bila penyedia mengizinkan. Atur `ADSBDB_ENABLED=false` jika tidak ingin lookup foto/model/rute.
-4. Setelah deploy (atau redeploy setelah menambah variabel), buka domain proyek. `/api/health` menampilkan konfigurasi runtime tanpa membocorkan kredensial. Pada dashboard pilih **Live ADS-B**.
-
-## Jadwal dan status penerbangan
-1. Buat atau gunakan API key [Aviationstack](https://aviationstack.com/). Tambahkan `AVIATIONSTACK_API_KEY` di **Vercel Project Settings → Environment Variables**, lalu deploy ulang. Jangan masukkan key ke HTML, Git, atau chat.
-2. Cari nomor penerbangan IATA (contoh: `GA200`) atau ICAO (contoh: `GIA200`) dari kotak **Cek status penerbangan**. Tanggal opsional membantu membedakan dua penerbangan bernomor sama. Pencarian juga tersedia untuk penerbangan yang tidak ada di peta.
-3. Hasil menampilkan status dari provider dan jam terjadwal, estimasi, aktual, serta delay bila dilaporkan. Status telemetri **Mengudara / Di darat** tetap berbeda dari status operasi penerbangan.
-4. Box ini menggunakan `/api/status` hanya saat diminta. Pencarian teliti membantu menghemat kuota. Filter tanggal tidak menambah cakupan riwayat atau jadwal jauh ke depan. Cek [kuota dan lisensi Aviationstack](https://aviationstack.com/pricing) sebelum menjadikan dashboard publik; cache memori edge hanya berlaku pada instans aktif.
-
-## Cara membaca datanya
-- Posisi, kecepatan, ketinggian dan track berasal dari snapshot OpenSky. Cakupan tergantung penerima dan kuota. Cache Edge berlaku pada instans aktif dan tidak dijamin dibagi lintas instans. Umur data dan kondisi stale ditampilkan.
-- Tipe, registrasi, foto, dan rute referensi dicari hanya saat sebuah pesawat live dipilih, bila tersedia. Foto memakai Airport-Data.com melalui referensi adsbdb. Jika foto tidak tersedia atau gagal dimuat, aplikasi menampilkan ilustrasi berlabel. Pasangan bandara dari callsign adalah referensi, bukan konfirmasi tujuan penerbangan yang sedang aktif.
-- Mode Demo sepenuhnya sintetis. Citra NASA Blue Marble adalah komposit historis Desember 2004, bukan citra langsung atau peta navigasi. Jika tekstur gagal dimuat, peta Natural Earth tampil sebagai cadangan.
-- Mode demo, atlas, globe, dan ilustrasi sudah diuji di browser. Uji API dengan respons tiruan lulus. Paket belum dideploy ke Vercel; OpenSky dan Aviationstack belum terverifikasi dengan kredensial produksi.
-
-Citra: [NASA Blue Marble Next Generation, Topography and Bathymetry](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/), NASA Earth Observatory / Reto Stöckli.
-
-Referensi: [Aviationstack API](https://apilayer.portal.swaggerhub.com/aviationstack/docs/api-documentation), [OpenSky REST API](https://openskynetwork.github.io/opensky-api/rest.html), [adsbdb](https://www.adsbdb.com/), [Airport-Data.com](https://www.airport-data.com/), [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), [Vercel Edge Runtime](https://vercel.com/docs/functions/runtimes/edge). Tinjau ketentuan data sebelum penggunaan komersial atau publik.
+[Aplikasi web Apps Script](https://developers.google.com/apps-script/guides/web) · [Script Properties](https://developers.google.com/apps-script/guides/properties) · [UrlFetchApp](https://developers.google.com/apps-script/reference/url-fetch/url-fetch-app). Perpindahan server memperbolehkan uji koneksi yang berbeda, tetapi tidak menjamin kuota atau koneksi provider akan tersedia.
